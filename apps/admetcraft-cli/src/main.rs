@@ -266,6 +266,27 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Calibrate ADMET/PK evaluation against CraftBio KB clinical PK anchors and BiologicalContext v2 comorbidity modifiers.
+    KbCalibrate {
+        /// SMILES string (or "SMILES Name").
+        #[arg(long)]
+        smiles: String,
+        /// Optional molecule name.
+        #[arg(long)]
+        name: Option<String>,
+        /// Optional biological target symbol (e.g. `JAK2`, `SLC22A6`).
+        #[arg(long)]
+        target: Option<String>,
+        /// Target Product Profile preset for baseline evaluation.
+        #[arg(long, value_enum, default_value = "oral")]
+        tpp: CliTpp,
+        /// Optional `BiologicalContext v2` JSON file (falls back to active suite session if omitted).
+        #[arg(long)]
+        context_json: Option<PathBuf>,
+        /// Optional `.kbpack.zip` overlay path(s); defaults to `$CRAFT_DATA_DIR/knowledge/overlays/`.
+        #[arg(long)]
+        kb_overlay: Vec<PathBuf>,
+    },
     /// Start the Model Context Protocol (MCP) server on stdio or TCP.
     Mcp {
         /// Authorized directory for reading input files.
@@ -753,6 +774,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     println!("{}", pr.message);
                 }
             }
+        }
+        Commands::KbCalibrate {
+            smiles,
+            name,
+            target,
+            tpp,
+            context_json,
+            kb_overlay,
+        } => {
+            let eval = evaluate_smiles_auto(&smiles, name.as_deref(), tpp.into())?;
+            let cwd = std::env::current_dir()?;
+            let sb = craftbio_sandbox::PathSandbox::new(
+                Some(cwd),
+                None,
+                craftbio_sandbox::DEFAULT_MAX_FILE_BYTES,
+            )?;
+            let ctx = craftbio_kb::load_context_or_session(&sb, context_json.as_deref())?;
+            let (kb, warnings) = craftbio_kb::mount_kb_overlays_or_default(&sb, &kb_overlay)?;
+            let calibration = craftbio_kb::kb_admet_pk_calibration(
+                &kb,
+                Some(&eval.canonical_smiles),
+                target.as_deref(),
+                ctx.as_ref(),
+            );
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "molecule": eval.name,
+                    "smiles": eval.canonical_smiles,
+                    "admet_evaluation": eval,
+                    "kb_calibration": calibration,
+                    "mount_warnings": warnings,
+                }))?
+            );
         }
         Commands::Mcp {
             read_root,

@@ -13,10 +13,7 @@ chem-core = { path = "../chem-core" }
 admet-calc = { path = "../admet-calc" }
 admet-qsar = { path = "../admet-qsar" }
 admet-report = { path = "../admet-report" }
+craftbio-sandbox.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-
-[target.'cfg(unix)'.dependencies]
-libc.workspace = true
-rustix.workspace = true
