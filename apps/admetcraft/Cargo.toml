@@ -14,6 +14,7 @@ admet-calc = { path = "../../crates/admet-calc" }
 admet-qsar = { path = "../../crates/admet-qsar" }
 admet-report = { path = "../../crates/admet-report" }
 admet-engine = { path = "../../crates/admet-engine" }
+craftbio-kb.workspace = true
 craftbio-ui.workspace = true
 eframe.workspace = true
 egui.workspace = true

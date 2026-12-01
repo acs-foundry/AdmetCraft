@@ -22,12 +22,14 @@ use admet_report::{ExportFormat, write_report_to_writer};
 use chem_core::{
     Molecule, ensure_2d_coords, parse_csv_batch, parse_sdf, parse_smiles, parse_smiles_batch,
 };
+use craftbio_kb::kb_admet_pk_calibration;
 use craftbio_ui::craft_dialogs::{Answer, Dialogs};
 use craftbio_ui::craft_settings::{Location, Settings, SettingsStore};
 use craftbio_ui::{
-    AppAccent, CommonUiPrefs, CraftBioTheme, ThemeMode, WindowConfig, build_viewport,
-    choose_folder, dialogs_for_egui, kv_grid, open_chemical_file, open_settings, status_bar,
-    theme_toggle_button, titlebar_pref,
+    AppAccent, CommonUiPrefs, CraftBioTheme, KbRuntimeCache, ThemeMode, WindowConfig,
+    build_viewport, choose_folder, dialogs_for_egui, kv_grid, launch_suite_tool,
+    open_chemical_file, open_settings, render_kb_admet_calibration,
+    render_suite_ribbon_with_actions, status_bar, theme_toggle_button, titlebar_pref,
 };
 use eframe::egui;
 use egui::{Color32, RichText, Sense, Vec2};
@@ -78,6 +80,7 @@ enum MainTab {
     Qsar,
     BoiledEgg,
     Table,
+    KbCalibration,
 }
 
 struct AdmetCraftApp {
@@ -86,6 +89,8 @@ struct AdmetCraftApp {
     sketcher: MoleculeSketcher,
     settings: SettingsStore<AdmetPrefs>,
     dialogs: Dialogs<DialogAction>,
+    kb_cache: KbRuntimeCache,
+    kb_target_filter: String,
     active_tab: MainTab,
     dark_mode: bool,
     use_system_titlebar: bool,
@@ -155,12 +160,20 @@ impl AdmetCraftApp {
         if let Some(first) = session.evaluations.first() {
             let _ = sketcher.load_smiles(&first.canonical_smiles);
         }
+        let kb_cache = KbRuntimeCache::load_local();
+        let kb_target_filter = kb_cache
+            .shared_context
+            .as_ref()
+            .and_then(|s| s.active_target.clone())
+            .unwrap_or_default();
         let mut app = Self {
             session,
             mol_cache: HashMap::new(),
             sketcher,
             settings,
             dialogs: dialogs_for_egui(ctx),
+            kb_cache,
+            kb_target_filter,
             active_tab: MainTab::Cards,
             dark_mode: saved.ui.dark_mode,
             use_system_titlebar: saved.ui.use_system_titlebar,
@@ -563,7 +576,7 @@ impl AdmetCraftApp {
                         "Native dialog unavailable: {why} (drag-and-drop or enter path directly)"
                     );
                 }
-                (_, Answer::Message(_)) => {}
+                (_, Answer::Message(_) | Answer::Saved { .. }) => {}
             }
         }
     }
@@ -965,6 +978,20 @@ impl eframe::App for AdmetCraftApp {
         self.handle_shortcuts(&ctx);
         self.render_palette(&ctx);
 
+        egui::Panel::top("craftbio_suite_ribbon").show(ui, |ui| {
+            let act = render_suite_ribbon_with_actions(ui, "admetcraft", &self.kb_cache.ribbon);
+            if act.refresh_requested {
+                self.kb_cache.reload();
+                self.status_msg = "Reloaded CraftBio Suite registry & KB overlays.".to_string();
+            }
+            if let Some(tool_id) = act.clicked_tool {
+                match launch_suite_tool(&tool_id) {
+                    Ok(msg) => self.status_msg = msg,
+                    Err(err) => self.status_msg = format!("Suite launcher: {err}"),
+                }
+            }
+        });
+
         egui::Panel::top("craft_menu_bar").show(ui, |ui| {
             egui::MenuBar::new().ui(ui, |ui| {
                 ui.strong("AdmetCraft");
@@ -1347,6 +1374,11 @@ impl eframe::App for AdmetCraftApp {
                 );
                 ui.selectable_value(&mut self.active_tab, MainTab::BoiledEgg, "BOILED-Egg Plot");
                 ui.selectable_value(&mut self.active_tab, MainTab::Table, "Batch Summary Table");
+                ui.selectable_value(
+                    &mut self.active_tab,
+                    MainTab::KbCalibration,
+                    "KB PK & Comorbidities",
+                );
                 ui.separator();
                 if ui.small_button("Filter: Lipinski 0").clicked() {
                     self.run_command(Command::FilterBatch {
@@ -1399,7 +1431,32 @@ impl eframe::App for AdmetCraftApp {
             });
             ui.separator();
 
-            if self.session.evaluations.is_empty() {
+            if self.active_tab == MainTab::KbCalibration {
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Target filter:");
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.kb_target_filter)
+                                .desired_width(140.0)
+                                .hint_text("optional e.g. JAK1"),
+                        );
+                    });
+                    let active_smi = self
+                        .session
+                        .evaluations
+                        .first()
+                        .map(|e| e.canonical_smiles.as_str());
+                    let tgt = self.kb_target_filter.trim();
+                    let target_opt = (!tgt.is_empty()).then_some(tgt);
+                    let rep = kb_admet_pk_calibration(
+                        &self.kb_cache.kb,
+                        active_smi,
+                        target_opt,
+                        self.kb_cache.active_context(),
+                    );
+                    render_kb_admet_calibration(ui, &rep, AppAccent::ADMET_EMERALD.color32());
+                });
+            } else if self.session.evaluations.is_empty() {
                 ui.centered_and_justified(|ui| {
                     ui.label("No molecules evaluated yet. Click 'Examples' or enter SMILES and press 'Run!'.");
                 });
@@ -1411,6 +1468,7 @@ impl eframe::App for AdmetCraftApp {
                         self.render_boiled_egg_panel(ui, true);
                     }
                     MainTab::Table => self.render_table_tab(ui),
+                    MainTab::KbCalibration => {}
                 }
             }
         });
