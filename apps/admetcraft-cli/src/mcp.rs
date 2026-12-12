@@ -14,6 +14,7 @@ use admet_qsar::{
 };
 use admet_report::{ExportFormat, render_pk_profile_svg, write_report_to_writer};
 use chem_core::{parse_csv_batch, parse_sdf, parse_smiles, parse_smiles_batch};
+use craftbio_report::McpErrorDetail;
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -47,13 +48,16 @@ impl JsonRpcResponse {
     }
 
     fn err(id: Value, code: i64, message: impl Into<String>) -> Self {
+        let msg = message.into();
+        let data = Some(McpErrorDetail::classify_common(&msg).to_json_value());
         Self {
             jsonrpc: "2.0",
             id,
             result: None,
             error: Some(JsonRpcError {
                 code,
-                message: message.into(),
+                message: msg,
+                data,
             }),
         }
     }
@@ -63,6 +67,8 @@ impl JsonRpcResponse {
 struct JsonRpcError {
     code: i64,
     message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    data: Option<Value>,
 }
 
 struct SessionAuth {

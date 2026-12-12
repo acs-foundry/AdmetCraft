@@ -288,13 +288,15 @@ enum Commands {
         kb_overlay: Vec<PathBuf>,
     },
     /// Start the Model Context Protocol (MCP) server on stdio or TCP.
+    /// Sandbox roots: CLI flags win, then ADMETCRAFT_READ_ROOT / ADMETCRAFT_WRITE_ROOT,
+    /// then ADMETCRAFT_SANDBOX_ROOT for both.
     Mcp {
-        /// Authorized directory for reading input files.
+        /// Authorized directory for reading input files (or env ADMETCRAFT_READ_ROOT / ADMETCRAFT_SANDBOX_ROOT).
         #[arg(long)]
-        read_root: PathBuf,
-        /// Authorized directory for writing output reports.
+        read_root: Option<PathBuf>,
+        /// Authorized directory for writing output reports (or env ADMETCRAFT_WRITE_ROOT / ADMETCRAFT_SANDBOX_ROOT).
         #[arg(long)]
-        write_root: PathBuf,
+        write_root: Option<PathBuf>,
         /// Explicitly allow creating a non-existent --write-root directory hierarchy.
         #[arg(long)]
         create_write_root: bool,
@@ -817,9 +819,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             allow_remote,
             mcp_token,
         } => {
+            let (eff_read, eff_write) =
+                craftbio_sandbox::resolve_sandbox_roots("ADMETCRAFT", read_root, write_root);
+            let eff_read = eff_read.ok_or(
+                "MCP mode requires --read-root or ADMETCRAFT_READ_ROOT / ADMETCRAFT_SANDBOX_ROOT",
+            )?;
+            let eff_write = eff_write.ok_or(
+                "MCP mode requires --write-root or ADMETCRAFT_WRITE_ROOT / ADMETCRAFT_SANDBOX_ROOT",
+            )?;
             let sandbox = PathSandbox::new_with_options(
-                Some(&read_root),
-                Some(&write_root),
+                Some(&eff_read),
+                Some(&eff_write),
                 create_write_root,
             )?;
             if let Some(addr) = tcp {
