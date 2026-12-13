@@ -751,9 +751,14 @@ pub fn simulate_human_pk_dose(
         (false, false) => BcsClass::ClassIV,
     };
 
+    let range_label = if qsar_pack_loaded {
+        "90% CI"
+    } else {
+        "heuristic range, no QSAR pack"
+    };
     let recommended_regimen = if use_qd_curve {
         format!(
-            "{} mg QD ({}) [90% CI: {:.0}-{:.0} mg/d]",
+            "{} mg QD ({}) [{range_label}: {:.0}-{:.0} mg/d]",
             round1(qd_est.dose_mg_per_admin),
             cfg.route.as_str(),
             qd_est.daily_dose_ci90_mg[0],
@@ -761,7 +766,7 @@ pub fn simulate_human_pk_dose(
         )
     } else {
         format!(
-            "{} mg BID ({:.0} mg/d, {}) [90% CI: {:.0}-{:.0} mg/d]",
+            "{} mg BID ({:.0} mg/d, {}) [{range_label}: {:.0}-{:.0} mg/d]",
             round1(bid_est.dose_mg_per_admin),
             bid_est.daily_dose_mg,
             cfg.route.as_str(),
@@ -931,10 +936,19 @@ pub fn render_pk_dose_markdown(r: &PbpkHumanDoseReport) -> String {
         r.t_half_ivive_h, ob_s, r.kpuu_brain
     );
 
-    md.push_str("## 2. Predicted Human Therapeutic Dose Regimens (with 90% Conformal CI)\n\n");
-    md.push_str(
-        "| Regimen | Dose / Admin | Daily Dose (90% CI) | Cmax,u (nM) | Cmin,u (nM) | AUC_0-24,u | Do | hERG Margin | Feasibility |\n|---|---:|---|---:|---:|---:|---:|---:|---|\n",
-    );
+    if r.qsar_pack_loaded {
+        md.push_str("## 2. Predicted Human Therapeutic Dose Regimens (with 90% Conformal CI)\n\n");
+        md.push_str(
+            "| Regimen | Dose / Admin | Daily Dose (90% CI) | Cmax,u (nM) | Cmin,u (nM) | AUC_0-24,u | Do | hERG Margin | Feasibility |\n|---|---:|---|---:|---:|---:|---:|---:|---|\n",
+        );
+    } else {
+        md.push_str(
+            "## 2. Structural Human Dose Estimates (heuristic range — no QSAR pack loaded)\n\n",
+        );
+        md.push_str(
+            "| Regimen | Dose / Admin | Daily Dose (heuristic range) | Cmax,u (nM) | Cmin,u (nM) | AUC_0-24,u | Do | hERG Margin | Feasibility |\n|---|---:|---|---:|---:|---:|---:|---:|---|\n",
+        );
+    }
     for reg in [&r.qd, &r.bid] {
         let _ = writeln!(
             md,
@@ -1015,6 +1029,16 @@ mod tests {
                 .any(|w| w.to_ascii_lowercase().contains("no qsar model pack")),
             "a reader of the warnings must be told, got: {:?}",
             report.warnings
+        );
+        assert!(
+            !report.recommended_regimen.contains("90% CI"),
+            "fallback regimen must not label fixed-multiplier spread as 90% CI: {}",
+            report.recommended_regimen
+        );
+        let md = render_pk_dose_markdown(&report);
+        assert!(
+            !md.contains("90% Conformal CI") && md.contains("heuristic range"),
+            "fallback markdown must label spread as heuristic range, not 90% Conformal CI"
         );
         Ok(())
     }

@@ -1,8 +1,8 @@
-# AdmetCraft v1.2.0
+# AdmetCraft v1.4.0
 
 **Local-First, Pure-Rust Quantitative ADMET, QSAR + Tox21 (32 TDC Endpoints + 90% Conformal CI + Applicability Domain), SEA Off-Target Fishing, Phase I/II Metabolite Guard, Mechanistic IVIVE → Minimal-PBPK Human Therapeutic Dose Simulator & TPP MPO Workbench** (`#![forbid(unsafe_code)]`).
 
-**AdmetCraft v1.2** combines exact physicochemical, ionization ($\text{p}K_a$/$\log D_{7.4}$), solubility, druglikeness (**QED**, **Pfizer CNS MPO**, **Lipinski/Ghose/Veber/Egan/Muegge**, **Pfizer 3/75**, **GSK 4/400**, **Golden Triangle**, **Ro3**, **bRo5**), and structural alerts (**PAINS** / **Brenk**) with:
+**AdmetCraft v1.4** combines exact physicochemical, ionization ($\text{p}K_a$/$\log D_{7.4}$), solubility, druglikeness (**QED**, **Pfizer CNS MPO**, **Lipinski/Ghose/Veber/Egan/Muegge**, **Pfizer 3/75**, **GSK 4/400**, **Golden Triangle**, **Ro3**, **bRo5**), and structural alerts (**PAINS** / **Brenk**) with:
 - **32 pure-Rust trained TDC QSAR GBDT models** (20 core ADMET + **12 Tox21 Nuclear Receptor & Cellular Stress pathways**, mean held-out Bemis-Murcko scaffold **ROC AUC = 0.833**, mean 90% conformal coverage **92.7%** — read with the singleton rate below, not on its own),
 - **Local SEA (*Similarity Ensemble Approach*) Off-Target Fishing** against the curated **Bowes Safety-20** human anti-target panel (`< 2 ms`/compound, hardware POPCNT ECFP4 Tanimoto + Gumbel E-values, extensible via `build-sea-index`),
 - **Phase I/II Metabolite Guard** (11 deterministic graph biotransformations: benzylic/allylic/aromatic hydroxylation, O-/N-dealkylation, furan/thiophene/alkene epoxidation, aniline N-hydroxylation, thioether S-oxidation, ester hydrolysis, phenolic O-glucuronidation/sulfation, acyl-glucuronidation, and NAPQI-type quinone-imine oxidation — automatically re-screened for reactive bioactivation & DILI/AMES/hERG toxicity escalation),
@@ -29,7 +29,7 @@ All **32 models** (20 core ADMET + **12 official Tox21 cellular toxicity & nucle
 
 - **Pre-trained model pack download:** Download `admetcraft-tdc-models-v1.1.0.json.gz` from the GitHub Release assets, decompress (`gunzip`), and place at `$CRAFT_DATA_DIR/models/admetcraft_v1/admetcraft_tdc_v1.json` (with `CRAFT_DATA_DIR` unset, `$XDG_DATA_HOME/CraftBio/models/admetcraft_v1/admetcraft_tdc_v1.json`).
 - **Re-training from raw TDC datasets:** Raw `.tab` files originate from official Harvard Dataverse / [Therapeutics Data Commons (`PyTDC`)](https://tdcommons.ai) (including `tox21.tab`, Dataverse ID `4259612`), placed in `$CRAFT_DATA_DIR/models/tdc_raw/`.
-- **v1.1.0 Held-Out Scaffold Summary (32 endpoints):** Mean Classification Scaffold **ROC AUC = 0.833** (`25` endpoints: `0.856` on 13 core ADMET, `0.811` across 12 Tox21 incl. `SR-MMP 0.906` & `NR-AhR 0.902`) | Mean Regression Scaffold **Spearman ρ = 0.668** (`7` endpoints) | Mean **90% Split-Conformal Coverage = 92.7%**.
+- **v1.1.0 Held-Out Scaffold Summary (32 endpoints):** Mean Classification Scaffold **ROC AUC = 0.833** (`25` endpoints: `0.854` on 13 core ADMET, `0.811` across 12 Tox21 incl. `SR-MMP 0.906` & `NR-AhR 0.902`) | Mean Regression Scaffold **Spearman ρ = 0.668** (`7` endpoints) | Mean **90% Split-Conformal Coverage = 92.7%**.
 
 > **How to read the coverage figure.** The conformal quantile has a floor of `0.15`
 > (`gbdt.rs`, `clamp(0.15, 0.99)`). Where the data would put it lower, the floor widens the
@@ -48,25 +48,25 @@ All **32 models** (20 core ADMET + **12 official Tox21 cellular toxicity & nucle
 | `herg_karim` (hERG Cardiotoxicity) | Toxicity | Binary | 9,412 / 1,345 / 2,688 | ROC AUC **0.803** | PR 0.747 / Brier 0.177 | **89.5%** |
 | `ames` (AMES Mutagenicity) | Toxicity | Binary | 5,095 / 728 / 1,455 | ROC AUC **0.825** | PR 0.791 / Brier 0.170 | **91.4%** |
 | `dili` (Drug-Induced Liver Injury) | Toxicity | Binary | 331 / 47 / 95 | ROC AUC **0.839** | PR 0.819 / Brier 0.181 | **97.9%** |
-| `clintox` (Clinical Trial Toxicity) | Toxicity | Binary | 1,031 / 147 / 295 | ROC AUC **0.882** | PR 0.357 / Brier 0.035 | **91.2%** |
-| `cyp1a2_veith` (CYP1A2 Inhibitor) | Metabolism | Binary | 8,804 / 1,258 / 2,515 | ROC AUC **0.886** | PR 0.858 / Brier 0.136 | **89.7%** |
-| `cyp2c9_veith` (CYP2C9 Inhibitor) | Metabolism | Binary | 8,463 / 1,209 / 2,418 | ROC AUC **0.864** | PR 0.778 / Brier 0.146 | **90.5%** |
-| `cyp2c19_veith` (CYP2C19 Inhibitor) | Metabolism | Binary | 8,864 / 1,266 / 2,533 | ROC AUC **0.855** | PR 0.834 / Brier 0.153 | **90.0%** |
-| `cyp2d6_veith` (CYP2D6 Inhibitor) | Metabolism | Binary | 9,190 / 1,313 / 2,625 | ROC AUC **0.847** | PR 0.666 / Brier 0.106 | **89.3%** |
-| `cyp3a4_veith` (CYP3A4 Inhibitor) | Metabolism | Binary | 8,628 / 1,233 / 2,465 | ROC AUC **0.856** | PR 0.809 / Brier 0.154 | **88.8%** |
+| `clintox` (Clinical Trial Toxicity) | Toxicity | Binary | 1,031 / 147 / 295 | ROC AUC **0.878** | PR 0.348 / Brier 0.036 | **91.5%** |
+| `cyp1a2_veith` (CYP1A2 Inhibitor) | Metabolism | Binary | 8,804 / 1,258 / 2,515 | ROC AUC **0.882** | PR 0.852 / Brier 0.139 | **88.7%** |
+| `cyp2c9_veith` (CYP2C9 Inhibitor) | Metabolism | Binary | 8,463 / 1,209 / 2,418 | ROC AUC **0.860** | PR 0.771 / Brier 0.148 | **90.4%** |
+| `cyp2c19_veith` (CYP2C19 Inhibitor) | Metabolism | Binary | 8,864 / 1,266 / 2,533 | ROC AUC **0.848** | PR 0.828 / Brier 0.156 | **90.0%** |
+| `cyp2d6_veith` (CYP2D6 Inhibitor) | Metabolism | Binary | 9,190 / 1,313 / 2,625 | ROC AUC **0.845** | PR 0.659 / Brier 0.107 | **89.4%** |
+| `cyp3a4_veith` (CYP3A4 Inhibitor) | Metabolism | Binary | 8,628 / 1,233 / 2,465 | ROC AUC **0.848** | PR 0.801 / Brier 0.158 | **88.8%** |
 | `pgp_broccatelli` (P-gp Efflux/Inh.) | Absorption | Binary | 853 / 122 / 244 | ROC AUC **0.926** | PR 0.910 / Brier 0.107 | **92.6%** |
-| `hia_hou` (Intestinal Absorption) | Absorption | Binary | 405 / 58 / 115 | ROC AUC **0.991** | PR 0.998 / Brier 0.030 | **94.8%** |
+| `hia_hou` (Intestinal Absorption) | Absorption | Binary | 405 / 58 / 115 | ROC AUC **0.990** | PR 0.998 / Brier 0.034 | **92.2%** |
 | `bioavailability_ma` (Oral F20%) | Absorption | Binary | 448 / 64 / 128 | ROC AUC **0.643** | PR 0.883 / Brier 0.160 | **92.2%** |
 | `bbb_martins` (BBB Penetration) | Distribution | Binary | 1,427 / 204 / 408 | ROC AUC **0.909** | PR 0.964 / Brier 0.087 | **94.1%** |
 | `caco2_wang` (Caco-2 Permeability) | Absorption | Regression | 637 / 91 / 182 | Spearman **0.753** | RMSE 0.476 / MAE 0.375 | **90.1%** |
-| `ppbr_az` (Human PPB %) | Distribution | Regression | 1,130 / 161 / 323 | Spearman **0.657** | RMSE 14.62 / MAE 9.15 | **92.6%** |
+| `ppbr_az` (Human PPB %) | Distribution | Regression | 1,130 / 161 / 323 | Spearman **0.663** | RMSE 14.68 / MAE 9.04 | **92.9%** |
 | `vdss_lombardo` (VDss L/kg) | Distribution | Reg ($\log_{10}$) | 791 / 113 / 226 | Spearman **0.715** | RMSE 0.509 / MAE 0.375 | **92.5%** |
 | `clearance_microsome_az` (CLint) | Excretion | Reg ($\log_{10}$) | 771 / 110 / 221 | Spearman **0.579** | RMSE 0.485 / MAE 0.406 | **87.8%** |
 | `half_life_obach` (Human $t_{1/2}$) | Excretion | Reg ($\log_{10}$) | 467 / 67 / 133 | Spearman **0.312** | RMSE 0.618 / MAE 0.473 | **86.5%** |
-| `solubility_aqsoldb` (AqSolDB) | Physicochem | Regression | 6,875 / 982 / 1,964 | Spearman **0.866** | RMSE 1.259 / MAE 0.863 | **90.3%** |
-| `lipophilicity_astrazeneca` (LogD) | Physicochem | Regression | 2,940 / 420 / 840 | Spearman **0.797** | RMSE 0.719 / MAE 0.554 | **91.1%** |
+| `solubility_aqsoldb` (AqSolDB) | Physicochem | Regression | 6,875 / 982 / 1,964 | Spearman **0.863** | RMSE 1.273 / MAE 0.881 | **89.7%** |
+| `lipophilicity_astrazeneca` (LogD) | Physicochem | Regression | 2,940 / 420 / 840 | Spearman **0.793** | RMSE 0.729 / MAE 0.564 | **91.0%** |
 
-**Summary:** Mean Classification Scaffold ROC AUC = **0.856** (`13` endpoints) | Mean Regression Scaffold Spearman $\rho$ = **0.668** (`7` endpoints) | Mean 90% Split-Conformal Coverage = **91.1%**.
+**Summary:** Mean Classification Scaffold ROC AUC = **0.854** (`13` endpoints) | Mean Regression Scaffold Spearman $\rho$ = **0.668** (`7` endpoints) | Mean 90% Split-Conformal Coverage = **91.0%**.
 
 ### Physicochemical & Rule Parity (clean-room study, see the caveat)
 
@@ -111,6 +111,8 @@ admetcraft-cli pk-dose "COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1" --name G
 admetcraft-cli mcp --read-root ./inputs --write-root ./outputs
 ```
 
-## License
+## License & Trademarks
 
 Dual-licensed under [MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE).
+
+*All third-party product, software, and dataset names (including RDKit, Indigo, Pfizer, GSK, Therapeutics Data Commons, and Tox21) are trademarks or property of their respective owners; AdmetCraft is an independent clean-room project with no affiliation or endorsement.*
